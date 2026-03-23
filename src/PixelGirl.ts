@@ -17,9 +17,8 @@ const stateTextures: Record<State, Texture[]> = {
   jump: [pixelGirlIdleTexture],
 };
 
-const scale = 6;
 const animationSpeed = 0.1;
-const moveSpeed = 6;
+const moveSpeed = 1.1;
 
 export class PixelGirl {
   public facing: -1 | 1 = 1;
@@ -32,7 +31,6 @@ export class PixelGirl {
 
   constructor() {
     this.sprite.anchor.set(0.5, 0.5);
-    this.sprite.scale.set(scale);
     this.sprite.animationSpeed = animationSpeed;
 
     this.view.label = "PixelGirl";
@@ -94,6 +92,6 @@ export class PixelGirl {
   }
 
   private updateAnimation() {
-    this.sprite.scale.x = scale * this.facing;
+    this.sprite.scale.x = this.facing;
   }
 }
