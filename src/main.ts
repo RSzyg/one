@@ -1,12 +1,13 @@
 import { Application, Container, Graphics } from "pixi.js";
 import { PixelGirl } from "./PixelGirl";
-import type { UserInput } from "./type";
+import { Camera } from "./Camera";
+import { InputSystem } from "./systems/InputSystem";
+import { PhysicsSystem } from "./systems/PhysicsSystem";
+import { Tilemap } from "./Tilemap";
+import { tileSize } from "./textures/tilemap";
+import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "./const";
 
 import "./main.css";
-import { Camera } from "./Camera";
-
-const LOGICAL_WIDTH = 160;
-const LOGICAL_HEIGHT = 90;
 
 (async () => {
   const app = new Application();
@@ -18,11 +19,6 @@ const LOGICAL_HEIGHT = 90;
 
   let scale = 1;
 
-  const userInput: UserInput = {
-    left: false,
-    right: false,
-  };
-
   const resize = () => {
     const screenWidth = window.innerWidth;
     const screenHeight = window.innerHeight;
@@ -33,14 +29,14 @@ const LOGICAL_HEIGHT = 90;
     // Scale
     stageContainer.scale.set(scale);
 
+    // Setup pivot
+    stageContainer.pivot.set(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2);
+
     // Center
     stageContainer.x = screenWidth / 2;
     stageContainer.y = screenHeight / 2;
 
-    maskGraphics
-      .clear()
-      .rect(-LOGICAL_WIDTH / 2, -LOGICAL_HEIGHT / 2, LOGICAL_WIDTH, LOGICAL_HEIGHT)
-      .fill(0xfff);
+    maskGraphics.clear().rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT).fill(0xfff);
   };
 
   const init = async () => {
@@ -54,7 +50,7 @@ const LOGICAL_HEIGHT = 90;
       resizeTo: window,
       antialias: false,
       roundPixels: true,
-      background: "#000",
+      background: "#000000",
     });
     document.getElementById("app")!.appendChild(app.canvas);
 
@@ -65,9 +61,7 @@ const LOGICAL_HEIGHT = 90;
     stageContainer.addChild(maskGraphics);
     stageContainer.mask = maskGraphics;
 
-    const background = new Graphics()
-      .rect(-LOGICAL_WIDTH / 2, -LOGICAL_HEIGHT / 2, LOGICAL_WIDTH, LOGICAL_HEIGHT)
-      .fill("#1099bb");
+    const background = new Graphics().rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT).fill("#1099bb");
     parallaxLayer.addChild(background);
 
     // TODO
@@ -77,26 +71,31 @@ const LOGICAL_HEIGHT = 90;
   const start = () => {
     const camera = new Camera(world, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+    const tilemap = new Tilemap();
     const pixelGirl = new PixelGirl();
+
+    world.addChild(tilemap.mapContainer);
     world.addChild(pixelGirl.view);
+
+    pixelGirl.position = { x: tileSize * 2, y: LOGICAL_HEIGHT - tileSize };
 
     // Input listener
     window.addEventListener("keydown", (e) => {
-      if (e.code === "ArrowLeft") userInput.left = true;
-      if (e.code === "ArrowRight") userInput.right = true;
       // Debug
       if (e.code === "KeyA") camera.transitionTo(-1, 0);
       if (e.code === "KeyD") camera.transitionTo(1, 0);
     });
-    window.addEventListener("keyup", (e) => {
-      if (e.code === "ArrowLeft") userInput.left = false;
-      if (e.code === "ArrowRight") userInput.right = false;
-    });
+
+    const inputSystem = new InputSystem();
+    const physicsSystem = new PhysicsSystem();
 
     app.ticker.add((time) => {
-      pixelGirl.update(userInput, time.deltaTime);
+      inputSystem.update([pixelGirl]);
+      physicsSystem.update(pixelGirl, [], tilemap, time.deltaTime);
 
-      camera.update(time.deltaTime);
+      pixelGirl.render();
+
+      // camera.update(time.deltaTime);
     });
   };
 

@@ -5,8 +5,8 @@ import {
   pixelGirlRun2Texture,
   pixelGirlRun3Texture,
   pixelGirlRun4Texture,
-} from "./texture";
-import type { UserInput } from "./type";
+} from "./textures/pixel-girl";
+import type { EntityLike, EntityType, Input, Rect, Vector2 } from "./type";
 
 type State = "idle" | "run" | "jump";
 
@@ -18,34 +18,45 @@ const stateTextures: Record<State, Texture[]> = {
 };
 
 const animationSpeed = 0.1;
-const moveSpeed = 1.1;
+const moveSpeed = 1.2;
+const hitboxBuffer = 0.01;
 
 export class PixelGirl {
-  public facing: -1 | 1 = 1;
-  public state: State = "idle";
-  public logicPos = { x: 0, y: 0 };
-  public velocity = { x: 0, y: 0 };
+  // Logic
+  facing: -1 | 1 = 1;
+  state: State = "idle";
+  type: EntityType = "Player";
+  position = { x: 0, y: 0 };
+  velocity = { x: 0, y: 0 };
+  // TODO
+  hitboxRange = { x: 6, y: 8 };
 
-  public view: Container = new Container();
+  // Renderer
+  view: Container = new Container();
   private sprite: AnimatedSprite = new AnimatedSprite(stateTextures["idle"]);
 
   constructor() {
-    this.sprite.anchor.set(0.5, 0.5);
+    this.sprite.anchor.set(0.5, 1);
     this.sprite.animationSpeed = animationSpeed;
 
     this.view.label = "PixelGirl";
     this.view.addChild(this.sprite);
   }
 
-  public update(input: UserInput, dt: number) {
-    this.handleInput(input);
-    this.applyPhysics(dt);
-    this.updateState();
-    this.updateTexture();
-    this.updateAnimation();
+  get hitbox(): Rect {
+    return this.getHitboxByPosition(this.position);
   }
 
-  private handleInput(input: UserInput) {
+  getHitboxByPosition(pos: Vector2): Rect {
+    return {
+      left: pos.x - this.hitboxRange.x * this.sprite.anchor.x,
+      right: pos.x + this.hitboxRange.x * (1 - this.sprite.anchor.x),
+      top: pos.y - this.hitboxRange.y * this.sprite.anchor.y + hitboxBuffer,
+      bottom: pos.y + this.hitboxRange.y * (1 - this.sprite.anchor.y) - hitboxBuffer,
+    };
+  }
+
+  input(input: Input) {
     this.velocity.x = 0;
     if (input.left) {
       this.facing = -1;
@@ -57,19 +68,15 @@ export class PixelGirl {
     }
   }
 
-  private applyPhysics(dt: number) {
-    // 1. Calculation
-    this.logicPos.x += this.velocity.x * dt;
-    this.logicPos.y += this.velocity.y * dt;
+  onCollide(entity: EntityLike) {
+    console.log("collide entity", entity);
+  }
 
-    // 2. Resolve collistion
-    // this.resolveCollision();
-
-    // 3. Rendering sync
-    this.view.x = Math.round(this.logicPos.x);
-    this.view.y = Math.round(this.logicPos.y);
-
-    // 4. Juice it!
+  render() {
+    this.updateState();
+    this.updateTexture();
+    this.updateAnimation();
+    this.updateViewPosition();
   }
 
   private updateState() {
@@ -93,5 +100,13 @@ export class PixelGirl {
 
   private updateAnimation() {
     this.sprite.scale.x = this.facing;
+  }
+
+  private updateViewPosition() {
+    // 1. Rendering sync
+    this.view.x = Math.floor(this.position.x);
+    this.view.y = Math.floor(this.position.y);
+
+    // 2. Juice it!
   }
 }
