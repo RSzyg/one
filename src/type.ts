@@ -1,3 +1,5 @@
+import type { Hitbox } from "./Hitbox";
+
 export type Input = {
   left: boolean;
   right: boolean;
@@ -21,9 +23,6 @@ export type EntityLike = {
   type: EntityType;
   position: Vector2;
   velocity: Vector2;
-  hitbox: Rect;
-  // TODO
-  hitboxRange: Vector2;
-  getHitboxByPosition: (pos: Vector2) => Rect;
+  hitbox: Hitbox;
   onCollide?: (entity: EntityLike) => void;
 };

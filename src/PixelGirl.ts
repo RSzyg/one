@@ -6,7 +6,8 @@ import {
   pixelGirlRun3Texture,
   pixelGirlRun4Texture,
 } from "./textures/pixel-girl";
-import type { EntityLike, EntityType, Input, Rect, Vector2 } from "./type";
+import type { EntityLike, EntityType, Input } from "./type";
+import { Hitbox } from "./Hitbox";
 
 type State = "idle" | "run" | "jump";
 
@@ -19,7 +20,6 @@ const stateTextures: Record<State, Texture[]> = {
 
 const animationSpeed = 0.1;
 const moveSpeed = 1.2;
-const hitboxBuffer = 0.01;
 
 export class PixelGirl {
   // Logic
@@ -28,8 +28,7 @@ export class PixelGirl {
   type: EntityType = "Player";
   position = { x: 0, y: 0 };
   velocity = { x: 0, y: 0 };
-  // TODO
-  hitboxRange = { x: 6, y: 8 };
+  hitbox: Hitbox;
 
   // Renderer
   view: Container = new Container();
@@ -39,21 +38,10 @@ export class PixelGirl {
     this.sprite.anchor.set(0.5, 1);
     this.sprite.animationSpeed = animationSpeed;
 
+    this.hitbox = new Hitbox(this.view, { x: 6, y: 8 }, this.sprite.anchor, { x: 0, y: 0.01 });
+
     this.view.label = "PixelGirl";
     this.view.addChild(this.sprite);
-  }
-
-  get hitbox(): Rect {
-    return this.getHitboxByPosition(this.position);
-  }
-
-  getHitboxByPosition(pos: Vector2): Rect {
-    return {
-      left: pos.x - this.hitboxRange.x * this.sprite.anchor.x,
-      right: pos.x + this.hitboxRange.x * (1 - this.sprite.anchor.x),
-      top: pos.y - this.hitboxRange.y * this.sprite.anchor.y + hitboxBuffer,
-      bottom: pos.y + this.hitboxRange.y * (1 - this.sprite.anchor.y) - hitboxBuffer,
-    };
   }
 
   input(input: Input) {

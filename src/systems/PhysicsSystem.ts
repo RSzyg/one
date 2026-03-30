@@ -8,43 +8,50 @@ export class PhysicsSystem {
 
     if (tilemap) {
       // Check next x
-      let mainEntityHitbox = mainEntity.getHitboxByPosition({
+      let mainEntityHitbox = mainEntity.hitbox.getBoundsByPosition({
         x: nextX,
         y: mainEntity.position.y,
       });
       if (tilemap.isSolid(mainEntityHitbox)) {
         if (mainEntity.velocity.x > 0) {
           const newRight = Math.floor(mainEntityHitbox.right / tilemap.tileSize) * tilemap.tileSize;
-          // TODO
-          nextX = newRight - mainEntity.hitboxRange.x / 2;
+          nextX = mainEntity.hitbox.getXByEdge(newRight, "right");
         }
         if (mainEntity.velocity.x < 0) {
           const newLeft =
             (Math.floor(mainEntityHitbox.left / tilemap.tileSize) + 1) * tilemap.tileSize;
-          // TODO
-          nextX = newLeft + mainEntity.hitboxRange.x / 2;
+          nextX = mainEntity.hitbox.getXByEdge(newLeft, "left");
         }
         mainEntity.velocity.x = 0;
       }
 
       // Check next y
-      mainEntityHitbox = mainEntity.getHitboxByPosition({
+      mainEntityHitbox = mainEntity.hitbox.getBoundsByPosition({
         x: nextX,
         y: nextY,
       });
       if (tilemap.isSolid(mainEntityHitbox)) {
         if (mainEntity.velocity.y > 0) {
-          nextY = Math.floor(mainEntityHitbox.bottom / tilemap.tileSize) * tilemap.tileSize;
+          const newBottom =
+            Math.floor(mainEntityHitbox.bottom / tilemap.tileSize) * tilemap.tileSize;
+          nextY = mainEntity.hitbox.getYByEdge(newBottom, "bottom");
         }
         if (mainEntity.velocity.y < 0) {
-          nextY = (Math.floor(mainEntityHitbox.top / tilemap.tileSize) + 1) * tilemap.tileSize;
+          const newTop =
+            (Math.floor(mainEntityHitbox.left / tilemap.tileSize) + 1) * tilemap.tileSize;
+          nextY = mainEntity.hitbox.getYByEdge(newTop, "top");
         }
         mainEntity.velocity.y = 0;
       }
     }
 
     for (const trigger of triggers) {
-      if (this.checkAABB(mainEntity.getHitboxByPosition({ x: nextX, y: nextY }), trigger.hitbox)) {
+      if (
+        this.checkAABB(
+          mainEntity.hitbox.getBoundsByPosition({ x: nextX, y: nextY }),
+          trigger.hitbox.getBounds(),
+        )
+      ) {
         mainEntity.onCollide?.(trigger);
         trigger.onCollide?.(mainEntity);
       }
