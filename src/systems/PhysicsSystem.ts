@@ -1,67 +1,77 @@
-import type { Tilemap } from "../Tilemap";
-import type { EntityLike, Rect } from "../type";
+import type { ObstacleLike, PlayerLike, Rect, TriggerLike } from "../type";
 
 export class PhysicsSystem {
-  update(mainEntity: EntityLike, triggers: EntityLike[], tilemap: Tilemap | null, dt: number) {
-    let nextX = mainEntity.position.x + mainEntity.velocity.x * dt;
-    let nextY = mainEntity.position.y + mainEntity.velocity.y * dt;
+  static gravity = 0.8;
 
-    if (tilemap) {
-      // Check next x
-      let mainEntityHitbox = mainEntity.hitbox.getBoundsByPosition({
-        x: nextX,
-        y: mainEntity.position.y,
-      });
-      if (tilemap.isSolid(mainEntityHitbox)) {
-        if (mainEntity.velocity.x > 0) {
-          const newRight = Math.floor(mainEntityHitbox.right / tilemap.tileSize) * tilemap.tileSize;
-          nextX = mainEntity.hitbox.getXByEdge(newRight, "right");
-        }
-        if (mainEntity.velocity.x < 0) {
-          const newLeft =
-            (Math.floor(mainEntityHitbox.left / tilemap.tileSize) + 1) * tilemap.tileSize;
-          nextX = mainEntity.hitbox.getXByEdge(newLeft, "left");
-        }
-        mainEntity.velocity.x = 0;
-      }
-
-      // Check next y
-      mainEntityHitbox = mainEntity.hitbox.getBoundsByPosition({
-        x: nextX,
-        y: nextY,
-      });
-      if (tilemap.isSolid(mainEntityHitbox)) {
-        if (mainEntity.velocity.y > 0) {
-          const newBottom =
-            Math.floor(mainEntityHitbox.bottom / tilemap.tileSize) * tilemap.tileSize;
-          nextY = mainEntity.hitbox.getYByEdge(newBottom, "bottom");
-        }
-        if (mainEntity.velocity.y < 0) {
-          const newTop =
-            (Math.floor(mainEntityHitbox.left / tilemap.tileSize) + 1) * tilemap.tileSize;
-          nextY = mainEntity.hitbox.getYByEdge(newTop, "top");
-        }
-        mainEntity.velocity.y = 0;
-      }
+  static update(
+    playerList: PlayerLike[],
+    obstacleList: ObstacleLike[],
+    triggerList: TriggerLike[],
+    dt: number,
+  ) {
+    for (const player of playerList) {
+      this.checkPlayerCollideObstacle(player, obstacleList, dt);
+      this.checkPlayerCollideTrigger(player, triggerList);
     }
-
-    for (const trigger of triggers) {
-      if (
-        this.checkAABB(
-          mainEntity.hitbox.getBoundsByPosition({ x: nextX, y: nextY }),
-          trigger.hitbox.getBounds(),
-        )
-      ) {
-        mainEntity.onCollide?.(trigger);
-        trigger.onCollide?.(mainEntity);
-      }
-    }
-
-    mainEntity.position.x = nextX;
-    mainEntity.position.y = nextY;
   }
 
-  private checkAABB(rectA: Rect, rectB: Rect) {
+  private static checkPlayerCollideObstacle(
+    player: PlayerLike,
+    obstacleList: ObstacleLike[],
+    dt: number,
+  ) {
+    let nextX = player.position.x + player.velocity.x * dt;
+    for (const obstacle of obstacleList) {
+      const playerBounds = player.getBoundsByPosition({ x: nextX, y: player.position.y });
+      playerBounds.top += 0.01;
+      playerBounds.bottom -= 0.01;
+      const obstacleBounds = obstacle.getBounds();
+
+      if (this.checkAABB(playerBounds, obstacleBounds)) {
+        nextX =
+          player.velocity.x > 0
+            ? player.getXByEdge(obstacleBounds.left, "right")
+            : player.getXByEdge(obstacleBounds.right, "left");
+        player.velocity.x = 0;
+        break;
+      }
+    }
+
+    let nextY = player.position.y + player.velocity.y * dt;
+    let isGrounded = false;
+    for (const obstacle of obstacleList) {
+      const playerBounds = player.getBoundsByPosition({ x: nextX, y: nextY + 0.01 });
+      const obstacleBounds = obstacle.getBounds();
+
+      if (this.checkAABB(playerBounds, obstacleBounds)) {
+        nextY =
+          player.velocity.y >= 0
+            ? player.getYByEdge(obstacleBounds.top, "bottom")
+            : player.getYByEdge(obstacleBounds.bottom, "top");
+        player.velocity.y = 0;
+        isGrounded = true;
+        player.isGrounded = isGrounded;
+        break;
+      }
+    }
+
+    player.position.x = nextX;
+    player.position.y = nextY;
+    player.isGrounded = isGrounded;
+  }
+
+  private static checkPlayerCollideTrigger(player: PlayerLike, triggerList: TriggerLike[]) {
+    for (const trigger of triggerList) {
+      const playerBounds = player.getBounds();
+      const triggerBounds = trigger.getBounds();
+      if (this.checkAABB(playerBounds, triggerBounds)) {
+        player.onCollide?.(trigger);
+        trigger.onCollide?.(player);
+      }
+    }
+  }
+
+  private static checkAABB(rectA: Rect, rectB: Rect) {
     return (
       rectA.left < rectB.right &&
       rectA.right > rectB.left &&

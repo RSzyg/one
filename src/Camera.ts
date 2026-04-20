@@ -1,32 +1,28 @@
 import type { Container } from "pixi.js";
+import { lerp } from "./commons/tween";
 
 export class Camera {
   private target: { x: number; y: number } | null = null;
   private world: Container;
-  private screenWidth: number;
-  private screenHeight: number;
+  private viewportWidth: number;
+  private viewportHeight: number;
 
-  public lerp: number = 0.1;
+  public fraction: number = 0.1;
 
-  constructor(world: Container, screenWidth: number, screenHeight: number) {
+  constructor(world: Container, viewportWidth: number, viewportHeight: number) {
     this.world = world;
-    this.screenWidth = screenWidth;
-    this.screenHeight = screenHeight;
-  }
+    this.viewportWidth = viewportWidth;
+    this.viewportHeight = viewportHeight;
 
-  // public get viewBounds() {
-  //   return {
-  //     left: -this.world.x,
-  //     top: -this.world.y,
-  //     right: -this.world.x + this.screenWidth / this.world.scale.x,
-  //     bottom: -this.world.y + this.screenHeight / this.world.scale.y,
-  //   };
-  // }
+    // Start centered
+    this.world.x = viewportWidth / 2;
+    this.world.y = viewportHeight / 2;
+  }
 
   public transitionTo(dx: number, dy: number) {
     this.target = {
-      x: this.world.x - dx * this.screenWidth,
-      y: this.world.y - dy * this.screenHeight,
+      x: this.world.x - dx * this.viewportWidth,
+      y: this.world.y - dy * this.viewportHeight,
     };
   }
 
@@ -34,8 +30,8 @@ export class Camera {
     if (!this.target) return;
 
     // Lerp, smooth
-    // current = current + (target - current) * lerp
-    this.world.x += (this.target.x - this.world.x) * this.lerp * dt;
-    this.world.y += (this.target.y - this.world.y) * this.lerp * dt;
+    // current = current + (target - current) * fraction
+    this.world.x = lerp(this.world.x, this.target.x, this.fraction, dt);
+    this.world.y = lerp(this.world.y, this.target.y, this.fraction, dt);
   }
 }

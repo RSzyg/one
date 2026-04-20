@@ -1,13 +1,14 @@
 import { Application, Container, Graphics } from "pixi.js";
-import { PixelGirl } from "./PixelGirl";
+import { Player } from "./Player";
 import { Camera } from "./Camera";
 import { InputSystem } from "./systems/InputSystem";
 import { PhysicsSystem } from "./systems/PhysicsSystem";
-import { Tilemap } from "./Tilemap";
-import { tileSize } from "./textures/tilemap";
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "./const";
 
 import "./main.css";
+// import { Goldie } from "./sprites/Goldie";
+import { Reckie } from "./actors/Reckie";
+import { Obstacle } from "./Obstacle";
 
 (async () => {
   const app = new Application();
@@ -48,7 +49,7 @@ import "./main.css";
 
     await app.init({
       resizeTo: window,
-      antialias: false,
+      antialias: true,
       roundPixels: true,
       background: "#000000",
     });
@@ -61,40 +62,35 @@ import "./main.css";
     stageContainer.addChild(maskGraphics);
     stageContainer.mask = maskGraphics;
 
-    const background = new Graphics().rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT).fill("#1099bb");
+    const background = new Graphics().rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT).fill("#263238");
     parallaxLayer.addChild(background);
 
     // TODO
     resize();
+
+    InputSystem.init();
   };
 
   const start = () => {
     const camera = new Camera(world, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    const tilemap = new Tilemap();
-    const pixelGirl = new PixelGirl();
+    const player = new Player(new Reckie("#E2B370", 8, 36));
+    const obstacleList = [
+      new Obstacle(-200, 50, 400, 50, "#000"),
+      new Obstacle(50, -50, 50, 50, "#000"),
+      new Obstacle(-100, -50, 50, 50, "#000"),
+    ];
 
-    world.addChild(tilemap.mapContainer);
-    world.addChild(pixelGirl.view);
-
-    pixelGirl.position = { x: tileSize * 2, y: LOGICAL_HEIGHT - tileSize };
-
-    // Input listener
-    window.addEventListener("keydown", (e) => {
-      // Debug
-      if (e.code === "KeyA") camera.transitionTo(-1, 0);
-      if (e.code === "KeyD") camera.transitionTo(1, 0);
-    });
-
-    const inputSystem = new InputSystem();
-    const physicsSystem = new PhysicsSystem();
+    world.addChild(player.view);
+    for (const obstacle of obstacleList) {
+      world.addChild(obstacle.sprite);
+    }
 
     app.ticker.add((time) => {
-      inputSystem.update([pixelGirl]);
-      physicsSystem.update(pixelGirl, [], tilemap, time.deltaTime);
+      player.update(time.deltaTime);
 
-      pixelGirl.render();
-
+      PhysicsSystem.update([player], obstacleList, [], time.deltaTime);
+      InputSystem.update();
       // camera.update(time.deltaTime);
     });
   };

@@ -1,56 +1,34 @@
-import type { Input } from "../type";
-
-type PlayerLike = {
-  input: (input: Input) => void;
-};
-
-type InputProfile = [keyof Input, string][];
-
-const DEFAULT_INPUT: Input = {
-  left: false,
-  right: false,
-};
-
-// TODO: multiple players
-const PLAYER_INPUT_PROFILES: InputProfile[] = [
-  [
-    ["left", "ArrowLeft"],
-    ["right", "ArrowRight"],
-  ],
-];
-
 export class InputSystem {
-  private inputs: [Input] = [{ ...DEFAULT_INPUT }];
+  static currentKeys = new Set<string>();
+  static previousKeys = new Set<string>();
 
-  private handleKeydown = (e: KeyboardEvent) => {
-    for (const [index, profile] of PLAYER_INPUT_PROFILES.entries()) {
-      for (const [inputKey, code] of profile) {
-        if (e.code === code) this.inputs[index][inputKey] = true;
-      }
-    }
-  };
-
-  private handleKeyup = (e: KeyboardEvent) => {
-    for (const [index, profile] of PLAYER_INPUT_PROFILES.entries()) {
-      for (const [inputKey, code] of profile) {
-        if (e.code === code) this.inputs[index][inputKey] = false;
-      }
-    }
-  };
-
-  constructor() {
+  static init() {
     window.addEventListener("keydown", this.handleKeydown);
     window.addEventListener("keyup", this.handleKeyup);
   }
 
-  destroy() {
+  static destroy() {
     window.removeEventListener("keydown", this.handleKeydown);
     window.removeEventListener("keyup", this.handleKeyup);
   }
 
-  update(players: [PlayerLike]) {
-    for (const [index, player] of players.entries()) {
-      player.input(this.inputs[index]);
-    }
+  static update() {
+    this.previousKeys = new Set(this.currentKeys);
   }
+
+  static isPressed(code: string) {
+    return this.currentKeys.has(code);
+  }
+
+  static isJustPressed(code: string) {
+    return this.currentKeys.has(code) && !this.previousKeys.has(code);
+  }
+
+  private static handleKeydown = (e: KeyboardEvent) => {
+    this.currentKeys.add(e.code);
+  };
+
+  private static handleKeyup = (e: KeyboardEvent) => {
+    this.currentKeys.delete(e.code);
+  };
 }
