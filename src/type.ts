@@ -14,18 +14,19 @@ export type EntityType = "Player" | "Obstacle" | "Trigger";
 
 export type EntityLike = {
   type: EntityType;
-  position: Vector2;
-  velocity: Vector2;
   getBounds: () => Rect;
   onCollide?: (entity: EntityLike) => void;
 };
 
 export interface PlayerLike extends EntityLike {
   type: "Player";
+  position: Vector2;
+  velocity: Vector2;
   isGrounded: boolean;
   getBoundsByPosition: (pos: Vector2) => Rect;
   getXByEdge: (edgeX: number, pos: "left" | "right") => number;
   getYByEdge: (edgeY: number, pos: "top" | "bottom") => number;
+  onHeadBump?: () => void;
 }
 
 export interface ObstacleLike extends EntityLike {

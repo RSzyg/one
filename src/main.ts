@@ -77,8 +77,8 @@ import { Obstacle } from "./Obstacle";
     const player = new Player(new Reckie("#E2B370", 8, 36));
     const obstacleList = [
       new Obstacle(-200, 50, 400, 50, "#000"),
-      new Obstacle(50, -50, 50, 50, "#000"),
-      new Obstacle(-100, -50, 50, 50, "#000"),
+      new Obstacle(50, -40, 50, 50, "#000"),
+      new Obstacle(-100, -40, 50, 50, "#000"),
     ];
 
     world.addChild(player.view);
@@ -86,12 +86,15 @@ import { Obstacle } from "./Obstacle";
       world.addChild(obstacle.sprite);
     }
 
-    app.ticker.add((time) => {
-      player.update(time.deltaTime);
+    app.ticker.add((ticker) => {
+      const dt = ticker.deltaMS / 1000;
 
-      PhysicsSystem.update([player], obstacleList, [], time.deltaTime);
+      player.update(dt);
+
+      PhysicsSystem.update([player], obstacleList, [], dt);
+      player.syncView();
       InputSystem.update();
-      // camera.update(time.deltaTime);
+      // camera.update(dt);
     });
   };
 

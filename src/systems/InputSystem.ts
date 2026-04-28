@@ -24,6 +24,10 @@ export class InputSystem {
     return this.currentKeys.has(code) && !this.previousKeys.has(code);
   }
 
+  static isJustReleased(code: string) {
+    return !this.currentKeys.has(code) && this.previousKeys.has(code);
+  }
+
   private static handleKeydown = (e: KeyboardEvent) => {
     this.currentKeys.add(e.code);
   };

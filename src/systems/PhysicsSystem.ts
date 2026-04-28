@@ -1,7 +1,7 @@
 import type { ObstacleLike, PlayerLike, Rect, TriggerLike } from "../type";
 
 export class PhysicsSystem {
-  static gravity = 0.8;
+  static gravity = 1200;
 
   static update(
     playerList: PlayerLike[],
@@ -23,8 +23,6 @@ export class PhysicsSystem {
     let nextX = player.position.x + player.velocity.x * dt;
     for (const obstacle of obstacleList) {
       const playerBounds = player.getBoundsByPosition({ x: nextX, y: player.position.y });
-      playerBounds.top += 0.01;
-      playerBounds.bottom -= 0.01;
       const obstacleBounds = obstacle.getBounds();
 
       if (this.checkAABB(playerBounds, obstacleBounds)) {
@@ -38,26 +36,52 @@ export class PhysicsSystem {
     }
 
     let nextY = player.position.y + player.velocity.y * dt;
-    let isGrounded = false;
     for (const obstacle of obstacleList) {
-      const playerBounds = player.getBoundsByPosition({ x: nextX, y: nextY + 0.01 });
+      const yOffset = player.velocity.y > 0 ? 0.01 : 0;
+      const playerBounds = player.getBoundsByPosition({ x: nextX, y: nextY + yOffset });
       const obstacleBounds = obstacle.getBounds();
 
       if (this.checkAABB(playerBounds, obstacleBounds)) {
-        nextY =
-          player.velocity.y >= 0
-            ? player.getYByEdge(obstacleBounds.top, "bottom")
-            : player.getYByEdge(obstacleBounds.bottom, "top");
+        const wasFalling = player.velocity.y >= 0;
+        if (!wasFalling) {
+          player.onHeadBump?.();
+        }
+        // ---------- DEBUG LOG START ----------
+        const hOverlap = Math.min(
+          playerBounds.right - obstacleBounds.left,
+          obstacleBounds.right - playerBounds.left,
+        );
+        const directionTag = wasFalling ? "Downward" : "Upward";
+        console.groupCollapsed(
+          `[PHYSICS DEBUG] ${directionTag} collision at frame ${performance.now().toFixed(0)}`,
+        );
+        console.log(
+          `Player pos: (${player.position.x.toFixed(4)}, ${player.position.y.toFixed(4)})`,
+        );
+        console.log(`Velocity: (${player.velocity.x.toFixed(2)}, ${player.velocity.y.toFixed(2)})`);
+        console.log(`NextX after horizontal fix: ${nextX.toFixed(4)}`);
+        console.log(`NextY before vertical fix: ${nextY.toFixed(4)}`);
+        console.log(
+          `Player bounds: left=${playerBounds.left.toFixed(4)}, right=${playerBounds.right.toFixed(4)}, top=${playerBounds.top.toFixed(4)}, bottom=${playerBounds.bottom.toFixed(4)}`,
+        );
+        console.log(
+          `Obstacle bounds: left=${obstacleBounds.left}, right=${obstacleBounds.right}, top=${obstacleBounds.top}, bottom=${obstacleBounds.bottom}`,
+        );
+        console.log(`Horizontal overlap: ${hOverlap.toFixed(6)}`);
+        console.log(`wasFalling: ${wasFalling}`);
+        console.groupEnd();
+        // ---------- DEBUG LOG END ----------
+        nextY = wasFalling
+          ? player.getYByEdge(obstacleBounds.top, "bottom")
+          : player.getYByEdge(obstacleBounds.bottom, "top");
         player.velocity.y = 0;
-        isGrounded = true;
-        player.isGrounded = isGrounded;
         break;
       }
     }
 
     player.position.x = nextX;
     player.position.y = nextY;
-    player.isGrounded = isGrounded;
+    player.isGrounded = this.checkGrounded(player, obstacleList);
   }
 
   private static checkPlayerCollideTrigger(player: PlayerLike, triggerList: TriggerLike[]) {
@@ -69,6 +93,19 @@ export class PhysicsSystem {
         trigger.onCollide?.(player);
       }
     }
+  }
+
+  private static checkGrounded(player: PlayerLike, obstacleList: ObstacleLike[]): boolean {
+    const probeBounds = player.getBoundsByPosition({
+      x: player.position.x,
+      y: player.position.y + 1,
+    });
+    for (const obstacle of obstacleList) {
+      if (this.checkAABB(probeBounds, obstacle.getBounds())) {
+        return true;
+      }
+    }
+    return false;
   }
 
   private static checkAABB(rectA: Rect, rectB: Rect) {
