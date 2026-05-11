@@ -93,8 +93,9 @@ import { Obstacle } from "./Obstacle";
 
       PhysicsSystem.update([player], obstacleList, [], dt);
       player.syncView();
+      camera.follow(player.position.x, player.position.y);
+      camera.update();
       InputSystem.update();
-      // camera.update(dt);
     });
   };
 

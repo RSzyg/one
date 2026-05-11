@@ -4,9 +4,9 @@ import type { Vector2 } from "../type";
 
 type JumpAnimState = "idle" | "squash" | "stretch" | "return";
 
-const JUMP_SQUASH_DUR = 0.04;
-const JUMP_STRETCH_DUR = 0.04;
-const JUMP_RETURN_DUR = 0.12;
+const JUMP_SQUASH_DUR = 0.05;
+const JUMP_STRETCH_DUR = 0.05;
+const JUMP_RETURN_DUR = 0.15;
 
 // 缩放系数（可以激进一点）
 const SQUASH_SCALE_X = 1.4; // 宽

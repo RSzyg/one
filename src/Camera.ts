@@ -19,6 +19,13 @@ export class Camera {
     this.world.y = viewportHeight / 2;
   }
 
+  public follow(x: number, y: number) {
+    this.target = {
+      x: this.viewportWidth / 2 - x,
+      y: this.viewportHeight / 2 - y,
+    };
+  }
+
   public transitionTo(dx: number, dy: number) {
     this.target = {
       x: this.world.x - dx * this.viewportWidth,
@@ -26,12 +33,10 @@ export class Camera {
     };
   }
 
-  public update(dt: number) {
+  public update() {
     if (!this.target) return;
 
-    // Lerp, smooth
-    // current = current + (target - current) * fraction
-    this.world.x = lerp(this.world.x, this.target.x, this.fraction, dt);
-    this.world.y = lerp(this.world.y, this.target.y, this.fraction, dt);
+    this.world.x = lerp(this.world.x, this.target.x, this.fraction);
+    this.world.y = lerp(this.world.y, this.target.y, this.fraction);
   }
 }
