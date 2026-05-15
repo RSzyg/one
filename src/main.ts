@@ -6,9 +6,9 @@ import { PhysicsSystem } from "./systems/PhysicsSystem";
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "./const";
 
 import "./main.css";
-// import { Goldie } from "./sprites/Goldie";
 import { Reckie } from "./actors/Reckie";
-import { Obstacle } from "./Obstacle";
+import { Level } from "./levels/Level";
+import { level1 } from "./levels/level1";
 
 (async () => {
   const app = new Application();
@@ -74,24 +74,20 @@ import { Obstacle } from "./Obstacle";
   const start = () => {
     const camera = new Camera(world, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
+    const level = new Level(level1);
     const player = new Player(new Reckie("#E2B370", 8, 36));
-    const obstacleList = [
-      new Obstacle(-200, 50, 400, 50, "#000"),
-      new Obstacle(50, -40, 50, 50, "#000"),
-      new Obstacle(-100, -40, 50, 50, "#000"),
-    ];
+    player.position.x = level.playerSpawn.x;
+    player.position.y = level.playerSpawn.y;
 
     world.addChild(player.view);
-    for (const obstacle of obstacleList) {
-      world.addChild(obstacle.sprite);
-    }
+    level.load(world);
 
     app.ticker.add((ticker) => {
       const dt = ticker.deltaMS / 1000;
 
       player.update(dt);
 
-      PhysicsSystem.update([player], obstacleList, [], dt);
+      PhysicsSystem.update([player], level.obstacles, [], dt);
       player.syncView();
       camera.follow(player.position.x, player.position.y);
       camera.update();
