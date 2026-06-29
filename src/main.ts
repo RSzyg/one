@@ -3,6 +3,7 @@ import { Player } from "./Player";
 import { Camera } from "./Camera";
 import { InputSystem } from "./systems/InputSystem";
 import { PhysicsSystem } from "./systems/PhysicsSystem";
+import { LightSystem } from "./systems/LightSystem";
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "./const";
 
 import "./main.css";
@@ -15,6 +16,7 @@ import { level1 } from "./levels/level1";
   const stageContainer = new Container();
   const parallaxLayer = new Container();
   const world = new Container();
+  const lightShadowLayer = new Container();
   const ui = new Container();
   const maskGraphics = new Graphics();
 
@@ -45,6 +47,7 @@ import { level1 } from "./levels/level1";
     stageContainer.label = "Stage";
     parallaxLayer.label = "Parallax Layer";
     world.label = "World";
+    lightShadowLayer.label = "Light & Shadow";
     ui.label = "UI";
 
     await app.init({
@@ -57,6 +60,7 @@ import { level1 } from "./levels/level1";
 
     app.stage.addChild(stageContainer);
     stageContainer.addChild(parallaxLayer);
+    stageContainer.addChild(lightShadowLayer);
     stageContainer.addChild(world);
     stageContainer.addChild(ui);
     stageContainer.addChild(maskGraphics);
@@ -73,6 +77,8 @@ import { level1 } from "./levels/level1";
 
   const start = () => {
     const camera = new Camera(world, LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    const lightSystem = new LightSystem(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+    lightShadowLayer.addChild(lightSystem.container);
 
     const level = new Level(level1);
     const player = new Player(new Reckie("#E2B370", 8, 36));
@@ -92,6 +98,12 @@ import { level1 } from "./levels/level1";
       camera.follow(player.position.x, player.position.y);
       camera.update();
       InputSystem.update();
+
+      lightSystem.render(
+        level.lightSources,
+        level.getShadowCasters(player.getBounds()),
+        { x: world.x, y: world.y },
+      );
     });
   };
 
