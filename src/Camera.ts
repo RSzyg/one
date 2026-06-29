@@ -38,5 +38,10 @@ export class Camera {
 
     this.world.x = lerp(this.world.x, this.target.x, this.fraction);
     this.world.y = lerp(this.world.y, this.target.y, this.fraction);
+
+    // Snap to integer — eliminates sub-pixel rendering artifacts
+    // (critical for mask alignment and pixel-art crispness)
+    this.world.x = Math.round(this.world.x);
+    this.world.y = Math.round(this.world.y);
   }
 }

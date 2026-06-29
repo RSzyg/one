@@ -1,15 +1,14 @@
-import type { Sprite } from "pixi.js";
+import type { AnimatedSprite } from "pixi.js";
 
-export type GRoleState = "standing" | "run" | "jump" | "idle";
+export type GRoleState = "idle" | "walk";
 
 export interface GRole {
   state: GRoleState;
-  sprite: Sprite;
+  sprite: AnimatedSprite;
 
   readonly collisionWidth: number;
   readonly collisionHeight: number;
 
-  jump(): void;
-  headBump(): void;
+  setState(state: GRoleState): void;
   update(dt: number): void;
 }

@@ -21,12 +21,9 @@ export type EntityLike = {
 export interface PlayerLike extends EntityLike {
   type: "Player";
   position: Vector2;
-  velocity: Vector2;
-  isGrounded: boolean;
+  velocity: { x: number };
   getBoundsByPosition: (pos: Vector2) => Rect;
   getXByEdge: (edgeX: number, pos: "left" | "right") => number;
-  getYByEdge: (edgeY: number, pos: "top" | "bottom") => number;
-  onHeadBump?: () => void;
 }
 
 export interface ObstacleLike extends EntityLike {

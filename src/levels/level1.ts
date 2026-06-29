@@ -8,4 +8,7 @@ export const level1: GLevelData = {
     { x: 50, y: -40, width: 50, height: 50 },
     { x: -100, y: -40, width: 50, height: 50 },
   ],
+  lightSources: [
+    { x: 120, y: -220, radius: 600, color: 0xfff8e7, intensity: 0.7 },
+  ],
 };
