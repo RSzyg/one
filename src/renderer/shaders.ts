@@ -95,3 +95,59 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
   return textureSample(spriteTexture, spriteSampler, in.uv);
 }
 `;
+
+// ── Mirror shader (textured quad + gradient alpha) ──
+
+export const MIRROR_VERTEX_WGSL = /* wgsl */ `
+struct VertexInput {
+  @location(0) position: vec2<f32>,
+  @location(1) uv: vec2<f32>,
+  @location(2) localY: f32,
+}
+
+struct VertexOutput {
+  @builtin(position) position: vec4<f32>,
+  @location(0) uv: vec2<f32>,
+  @location(1) localY: f32,
+}
+
+struct TransformUniforms {
+  transform: vec4<f32>,
+}
+
+struct ViewportUniforms {
+  size: vec2<f32>,
+}
+
+@group(0) @binding(0) var<uniform> transform: TransformUniforms;
+@group(0) @binding(1) var<uniform> viewport: ViewportUniforms;
+@group(1) @binding(0) var mirrorTexture: texture_2d<f32>;
+@group(1) @binding(1) var mirrorSampler: sampler;
+
+@vertex
+fn vs_main(in: VertexInput) -> VertexOutput {
+  var out: VertexOutput;
+  let worldPos = in.position * transform.transform.xy + transform.transform.zw;
+  let ndcX = (worldPos.x / viewport.size.x) * 2.0 - 1.0;
+  let ndcY = 1.0 - (worldPos.y / viewport.size.y) * 2.0;
+  out.position = vec4<f32>(ndcX, ndcY, 0.0, 1.0);
+  out.uv = in.uv;
+  out.localY = in.localY;
+  return out;
+}
+
+struct MirrorParams {
+  maxAlpha: f32,
+  fadeRatio: f32,
+}
+
+@group(2) @binding(0) var<uniform> mirror: MirrorParams;
+
+@fragment
+fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
+  let color = textureSample(mirrorTexture, mirrorSampler, in.uv);
+  var alpha = mirror.maxAlpha * (1.0 - in.localY / mirror.fadeRatio);
+  alpha = clamp(alpha, 0.0, 1.0) * color.a; // gradient × texture alpha
+  return vec4<f32>(color.rgb, alpha);
+}
+`;

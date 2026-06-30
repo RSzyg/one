@@ -1,4 +1,4 @@
-import { Renderer, Node, TextureManager } from "./renderer";
+import { MirrorNode, Renderer, Node, TextureManager } from "./renderer";
 import { Player } from "./Player";
 import { Camera } from "./Camera";
 import { InputSystem } from "./systems/InputSystem";
@@ -38,13 +38,7 @@ function drawWorldReference(renderer: Renderer, worldX: number, worldY: number):
     const isMajor = x % 500 === 0;
     const h = isMajor ? 20 : 10;
     const color = isMajor ? "#aaaaaa" : "#cccccc";
-    renderer.shapeRenderer.rect(
-      worldX + x,
-      worldY + LOGICAL_HEIGHT - h,
-      1,
-      h,
-      color,
-    );
+    renderer.shapeRenderer.rect(worldX + x, worldY + LOGICAL_HEIGHT - h, 1, h, color);
   }
 }
 
@@ -90,13 +84,25 @@ function drawWorldReference(renderer: Renderer, worldX: number, worldY: number):
 
   world.addChild(player.view);
 
-  // 8. Game loop
+  // 8. Create mirror (child of player.view, flipped downward at feet)
+  const mirror = new MirrorNode();
+  mirror.label = "Mirror";
+  mirror.scaleY = -1; // flip vertically (extends downward from feet)
+  mirror.fadeRatio = 0.4; // fade to 0 at 60% body height (tune here)
+  mirror.maxAlpha = 0.2; // max alpha at feet (tune here)
+  player.view.addChild(mirror);
+
+  // 9. Game loop
   renderer.onUpdate((dt) => {
     // Queue background (fixed position, no camera offset)
     renderer.shapeRenderer.rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT, "#ffffff");
 
     // Queue world reference lines (offset by camera)
     drawWorldReference(renderer, world.x, world.y);
+
+    // Sync mirror from character sprite
+    mirror.syncFrom(role.sprite);
+    mirror.scaleX = role.sprite.scaleX; // follow character facing direction
 
     // Update game
     player.update(dt);

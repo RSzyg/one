@@ -1,8 +1,9 @@
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "../const";
 import { Node } from "./Node";
 import { SpriteNode } from "./SpriteNode";
+import { MirrorNode } from "./MirrorNode";
 import { ShapeRenderer } from "./ShapeRenderer";
-import { SPRITE_VERTEX_WGSL } from "./shaders";
+import { MIRROR_VERTEX_WGSL, SPRITE_VERTEX_WGSL } from "./shaders";
 
 export class Renderer {
   canvas!: HTMLCanvasElement;
@@ -31,6 +32,7 @@ export class Renderer {
 
   // ── Sprite rendering ──
   private spritePipeline!: GPURenderPipeline;
+  private mirrorPipeline!: GPURenderPipeline;
   private indexBuffer!: GPUBuffer;
   private viewportBuffer!: GPUBuffer;
 
@@ -93,8 +95,9 @@ export class Renderer {
     // 9. Create sub-renderers
     this.shapeRenderer = new ShapeRenderer(this.device, canvasFormat);
 
-    // 10. Create sprite pipeline
+    // 10. Create pipelines
     this.spritePipeline = this.createSpritePipeline(canvasFormat);
+    this.mirrorPipeline = this.createMirrorPipeline(canvasFormat);
 
     // 11. Initial resize
     this.resize();
@@ -186,15 +189,16 @@ export class Renderer {
 
   /** Traverse scene graph and draw all SpriteNodes */
   private renderSprites(pass: GPURenderPassEncoder): void {
-    pass.setPipeline(this.spritePipeline);
     pass.setIndexBuffer(this.indexBuffer, "uint16");
-
     this.traverseAndDraw(this.stage, pass);
   }
 
   private traverseAndDraw(node: Node, pass: GPURenderPassEncoder): void {
     if (node instanceof SpriteNode && node.textureHandle) {
       this.drawSprite(node, pass);
+    }
+    if (node instanceof MirrorNode && node.textureHandle) {
+      this.drawMirror(node, pass);
     }
     for (const child of node.children) {
       this.traverseAndDraw(child, pass);
@@ -203,6 +207,8 @@ export class Renderer {
 
   /** Draw a single SpriteNode */
   private drawSprite(sprite: SpriteNode, pass: GPURenderPassEncoder): void {
+    pass.setPipeline(this.spritePipeline);
+
     const handle = sprite.textureHandle!;
 
     // Ensure vertex buffer is up to date
@@ -240,6 +246,70 @@ export class Renderer {
     pass.drawIndexed(6);
   }
 
+  /** Draw a single MirrorNode */
+  private drawMirror(mirror: MirrorNode, pass: GPURenderPassEncoder): void {
+    pass.setPipeline(this.mirrorPipeline);
+
+    const handle = mirror.textureHandle!;
+
+    // Ensure vertex buffer is up to date
+    const vb = mirror.ensureVertexBuffer(this.device);
+
+    // Per-mirror transform uniform buffer
+    const transformData = new Float32Array(mirror.worldTransform);
+    const transformBuffer = this.device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    this.device.queue.writeBuffer(transformBuffer, 0, transformData);
+
+    // Mirror params uniform buffer (padded to 16 bytes for alignment)
+    const mirrorData = new Float32Array([mirror.maxAlpha, mirror.fadeRatio, 0, 0]);
+    const mirrorUniformBuffer = this.device.createBuffer({
+      size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
+    this.device.queue.writeBuffer(
+      mirrorUniformBuffer,
+      0,
+      mirrorData.buffer as ArrayBuffer,
+      mirrorData.byteOffset,
+      mirrorData.byteLength,
+    );
+
+    // Bind group 0: transform + viewport
+    const bindGroup0 = this.device.createBindGroup({
+      layout: this.mirrorPipeline.getBindGroupLayout(0),
+      entries: [
+        { binding: 0, resource: { buffer: transformBuffer } },
+        { binding: 1, resource: { buffer: this.viewportBuffer } },
+      ],
+    });
+
+    // Bind group 1: texture + sampler
+    const bindGroup1 = this.device.createBindGroup({
+      layout: this.mirrorPipeline.getBindGroupLayout(1),
+      entries: [
+        { binding: 0, resource: handle.gpuTexture.createView() },
+        { binding: 1, resource: handle.gpuSampler },
+      ],
+    });
+
+    // Bind group 2: mirror params (maxAlpha, fadeRatio)
+    const bindGroup2 = this.device.createBindGroup({
+      layout: this.mirrorPipeline.getBindGroupLayout(2),
+      entries: [
+        { binding: 0, resource: { buffer: mirrorUniformBuffer } },
+      ],
+    });
+
+    pass.setBindGroup(0, bindGroup0);
+    pass.setBindGroup(1, bindGroup1);
+    pass.setBindGroup(2, bindGroup2);
+    pass.setVertexBuffer(0, vb);
+    pass.drawIndexed(6);
+  }
+
   // ── Sprite pipeline ──
 
   private createSpritePipeline(format: GPUTextureFormat): GPURenderPipeline {
@@ -259,6 +329,58 @@ export class Renderer {
             attributes: [
               { shaderLocation: 0, offset: 0, format: "float32x2" as GPUVertexFormat },
               { shaderLocation: 1, offset: 8, format: "float32x2" as GPUVertexFormat },
+            ],
+          },
+        ],
+      },
+      fragment: {
+        module: shaderModule,
+        entryPoint: "fs_main",
+        targets: [
+          {
+            format,
+            blend: {
+              color: {
+                srcFactor: "src-alpha" as GPUBlendFactor,
+                dstFactor: "one-minus-src-alpha" as GPUBlendFactor,
+                operation: "add" as GPUBlendOperation,
+              },
+              alpha: {
+                srcFactor: "one" as GPUBlendFactor,
+                dstFactor: "one-minus-src-alpha" as GPUBlendFactor,
+                operation: "add" as GPUBlendOperation,
+              },
+            },
+          },
+        ],
+      },
+      primitive: {
+        topology: "triangle-list" as GPUPrimitiveTopology,
+        cullMode: "none" as GPUCullMode,
+      },
+    });
+  }
+
+  // ── Mirror pipeline ──
+
+  private createMirrorPipeline(format: GPUTextureFormat): GPURenderPipeline {
+    const shaderModule = this.device.createShaderModule({
+      code: MIRROR_VERTEX_WGSL,
+    });
+
+    return this.device.createRenderPipeline({
+      layout: "auto",
+      vertex: {
+        module: shaderModule,
+        entryPoint: "vs_main",
+        buffers: [
+          {
+            // [px, py, u, v, localY] = 5 floats
+            arrayStride: 5 * 4,
+            attributes: [
+              { shaderLocation: 0, offset: 0, format: "float32x2" as GPUVertexFormat },
+              { shaderLocation: 1, offset: 8, format: "float32x2" as GPUVertexFormat },
+              { shaderLocation: 2, offset: 16, format: "float32" as GPUVertexFormat },
             ],
           },
         ],
