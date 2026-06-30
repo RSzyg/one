@@ -2,7 +2,6 @@ import { Application, Container, Graphics } from "pixi.js";
 import { Player } from "./Player";
 import { Camera } from "./Camera";
 import { InputSystem } from "./systems/InputSystem";
-import { PhysicsSystem } from "./systems/PhysicsSystem";
 import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "./const";
 
 import "./main.css";
@@ -61,11 +60,11 @@ const characterConfig: CharacterConfig = {
     const g = new Graphics();
 
     // Ground line at the bottom of the logical viewport
-    g.rect(0, LOGICAL_HEIGHT - 1, LOGICAL_WIDTH, 1).fill("#cccccc");
+    // g.rect(0, LOGICAL_HEIGHT - 1, LOGICAL_WIDTH, 1).fill("#cccccc");
 
     // Horizontal reference lines
-    g.rect(0, LOGICAL_HEIGHT - 80, LOGICAL_WIDTH, 1).fill("#e0e0e0");
-    g.rect(0, LOGICAL_HEIGHT - 160, LOGICAL_WIDTH, 1).fill("#e8e8e8");
+    // g.rect(0, LOGICAL_HEIGHT - 80, LOGICAL_WIDTH, 1).fill("#e0e0e0");
+    // g.rect(0, LOGICAL_HEIGHT - 160, LOGICAL_WIDTH, 1).fill("#e8e8e8");
 
     // Vertical tick marks every 100px for movement reference
     for (let x = -500; x <= LOGICAL_WIDTH + 500; x += 100) {
@@ -126,8 +125,6 @@ const characterConfig: CharacterConfig = {
       const dt = ticker.deltaMS / 1000;
 
       player.update(dt);
-
-      PhysicsSystem.update([player], [], [], dt);
       player.syncView();
       camera.follow(player.position.x, player.position.y);
       camera.update();
