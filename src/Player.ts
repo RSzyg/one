@@ -1,4 +1,4 @@
-import { Container } from "pixi.js";
+import { Node } from "./renderer";
 import type { GRole } from "./actors/GRole";
 import { InputSystem } from "./systems/InputSystem";
 
@@ -13,13 +13,12 @@ export class Player {
   position = { x: 0, y: 0 };
   velocity = { x: 0 };
 
-  view: Container = new Container();
+  view: Node = new Node();
 
   private role: GRole;
 
   constructor(role: GRole) {
     this.role = role;
-    this.role.sprite.anchor.set(0.5, 1);
 
     this.view.label = "Player";
     this.view.addChild(this.role.sprite);
@@ -61,9 +60,9 @@ export class Player {
     }
 
     if (this.facing === -1) {
-      this.role.sprite.scale.x = -Math.abs(this.role.sprite.scale.x);
+      this.role.sprite.scaleX = -Math.abs(this.role.sprite.scaleX);
     } else {
-      this.role.sprite.scale.x = Math.abs(this.role.sprite.scale.x);
+      this.role.sprite.scaleX = Math.abs(this.role.sprite.scaleX);
     }
   }
 }

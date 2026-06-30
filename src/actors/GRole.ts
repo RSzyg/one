@@ -1,10 +1,10 @@
-import type { AnimatedSprite } from "pixi.js";
+import type { SpriteNode } from "../renderer";
 
 export type GRoleState = "idle" | "walk";
 
 export interface GRole {
   state: GRoleState;
-  sprite: AnimatedSprite;
+  sprite: SpriteNode;
 
   readonly collisionWidth: number;
   readonly collisionHeight: number;

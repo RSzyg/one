@@ -1,14 +1,8 @@
-import { AnimatedSprite, Assets, Rectangle, Texture } from "pixi.js";
+import { SpriteNode, TextureManager } from "../renderer";
+import type { FrameDef, FrameUV, TextureHandle } from "../renderer";
 import type { GRole, GRoleState } from "./GRole";
 
-// ── Frame cropping from sprite sheet ──
-
-export interface FrameDef {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-}
+export type { FrameDef } from "../renderer";
 
 export interface CharacterAnimConfig {
   idle: FrameDef[];
@@ -29,61 +23,58 @@ export interface CharacterConfig {
 
 export class AnimatedRole implements GRole {
   state: GRoleState = "idle";
-  sprite: AnimatedSprite;
+  sprite: SpriteNode;
 
   readonly collisionWidth: number;
   readonly collisionHeight: number;
 
-  private animTextures: Map<GRoleState, Texture[]>;
   private maxSpeed: number;
 
   private constructor(
     config: CharacterConfig,
-    animTextures: Map<GRoleState, Texture[]>,
+    textureHandle: TextureHandle,
+    animUVs: Map<string, FrameUV[]>,
   ) {
     this.maxSpeed = config.speed;
     this.collisionWidth = config.collisionWidth;
     this.collisionHeight = config.collisionHeight;
-    this.animTextures = animTextures;
 
     const scale = config.spriteScale ?? 3;
 
-    const idleTextures = animTextures.get("idle")!;
-    this.sprite = new AnimatedSprite(idleTextures);
-    this.sprite.anchor.set(config.anchor?.x ?? 0.5, config.anchor?.y ?? 1);
-    this.sprite.scale.set(scale);
+    // Create sprite node
+    this.sprite = new SpriteNode();
+    this.sprite.textureHandle = textureHandle;
     this.sprite.animationSpeed = 0.03;
+    this.sprite.setAnimations(animUVs);
+
+    // Determine frame size from first idle frame
+    const firstFrame = config.animations.idle[0];
+    const displayW = firstFrame.width * scale;
+    const displayH = firstFrame.height * scale;
+    this.sprite.setSize(
+      displayW,
+      displayH,
+      config.anchor?.x ?? 0.5,
+      config.anchor?.y ?? 1,
+    );
+
+    // Set initial animation
+    this.sprite.setAnimation("idle");
     this.sprite.play();
   }
 
-  /** Factory: load sprite sheet and build frame textures */
-  static async create(config: CharacterConfig): Promise<AnimatedRole> {
-    const animTextures = await AnimatedRole.buildTextures(config);
-    return new AnimatedRole(config, animTextures);
-  }
-
-  /** Build texture arrays from frame definitions */
-  static async buildTextures(
+  /** Factory: load sprite sheet and build frame UVs */
+  static async create(
     config: CharacterConfig,
-  ): Promise<Map<GRoleState, Texture[]>> {
-    const baseTexture = await Assets.load(config.textureUrl);
-    baseTexture.source.style.scaleMode = "nearest";
-
-    const map = new Map<GRoleState, Texture[]>();
-
-    for (const state of ["idle", "walk"] as GRoleState[]) {
-      const frames = config.animations[state];
-      const textures = frames.map(
-        (def) =>
-          new Texture({
-            source: baseTexture.source,
-            frame: new Rectangle(def.x, def.y, def.width, def.height),
-          }),
-      );
-      map.set(state, textures);
-    }
-
-    return map;
+    textureManager: TextureManager,
+  ): Promise<AnimatedRole> {
+    const handle = await textureManager.load(config.textureUrl);
+    const animUVs = TextureManager.buildFrameUVs(
+      config.animations,
+      handle.width,
+      handle.height,
+    );
+    return new AnimatedRole(config, handle, animUVs);
   }
 
   // ── Public API ──
@@ -91,9 +82,7 @@ export class AnimatedRole implements GRole {
   setState(state: GRoleState): void {
     if (this.state === state) return;
     this.state = state;
-
-    const textures = this.animTextures.get(state)!;
-    this.sprite.textures = textures;
+    this.sprite.setAnimation(state);
     this.sprite.play();
   }
 
@@ -112,6 +101,6 @@ export class AnimatedRole implements GRole {
   }
 
   update(_dt: number): void {
-    // Animation is driven by updateAnimation() called from Player
+    // Animation update is driven by SpriteNode.update() called from game loop
   }
 }

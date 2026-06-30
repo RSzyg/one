@@ -1,4 +1,4 @@
-import { Application, Container, Graphics } from "pixi.js";
+import { Renderer, Node, TextureManager } from "./renderer";
 import { Player } from "./Player";
 import { Camera } from "./Camera";
 import { InputSystem } from "./systems/InputSystem";
@@ -31,111 +31,84 @@ const characterConfig: CharacterConfig = {
   anchor: { x: 0.5, y: 1 },
 };
 
+// ── World reference lines (drawn each frame, offset by camera) ──
+
+function drawWorldReference(renderer: Renderer, worldX: number, worldY: number): void {
+  for (let x = -500; x <= LOGICAL_WIDTH + 500; x += 100) {
+    const isMajor = x % 500 === 0;
+    const h = isMajor ? 20 : 10;
+    const color = isMajor ? "#aaaaaa" : "#cccccc";
+    renderer.shapeRenderer.rect(
+      worldX + x,
+      worldY + LOGICAL_HEIGHT - h,
+      1,
+      h,
+      color,
+    );
+  }
+}
+
+// ── Bootstrap ──
+
 (async () => {
-  const app = new Application();
-  const stageContainer = new Container();
-  const parallaxLayer = new Container();
-  const world = new Container();
-  const ui = new Container();
-  const maskGraphics = new Graphics();
+  const appDiv = document.getElementById("app")!;
 
-  let scale = 1;
+  // 1. Create renderer
+  const renderer = new Renderer();
+  await renderer.init(appDiv);
+  renderer.resize();
 
-  const resize = () => {
-    const screenWidth = window.innerWidth;
-    const screenHeight = window.innerHeight;
+  // 2. Create texture manager
+  const textureManager = new TextureManager(renderer.device);
 
-    scale = Math.floor(Math.min(screenWidth / LOGICAL_WIDTH, screenHeight / LOGICAL_HEIGHT));
-    scale = Math.max(1, scale);
+  // 3. Build scene graph
+  const parallaxLayer = new Node();
+  const world = new Node();
+  const ui = new Node();
 
-    stageContainer.scale.set(scale);
-    stageContainer.pivot.set(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2);
-    stageContainer.x = screenWidth / 2;
-    stageContainer.y = screenHeight / 2;
+  parallaxLayer.label = "Parallax Layer";
+  world.label = "World";
+  ui.label = "UI";
 
-    maskGraphics.clear().rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT).fill(0xfff);
-  };
+  renderer.stage.addChild(parallaxLayer);
+  renderer.stage.addChild(world);
+  renderer.stage.addChild(ui);
 
-  const createWorldReference = () => {
-    const g = new Graphics();
+  // 4. Camera
+  const camera = new Camera(world, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-    // Ground line at the bottom of the logical viewport
-    // g.rect(0, LOGICAL_HEIGHT - 1, LOGICAL_WIDTH, 1).fill("#cccccc");
+  // 5. Input
+  InputSystem.init();
 
-    // Horizontal reference lines
-    // g.rect(0, LOGICAL_HEIGHT - 80, LOGICAL_WIDTH, 1).fill("#e0e0e0");
-    // g.rect(0, LOGICAL_HEIGHT - 160, LOGICAL_WIDTH, 1).fill("#e8e8e8");
+  // 6. Create character
+  const role = await AnimatedRole.create(characterConfig, textureManager);
 
-    // Vertical tick marks every 100px for movement reference
-    for (let x = -500; x <= LOGICAL_WIDTH + 500; x += 100) {
-      const isMajor = x % 500 === 0;
-      const h = isMajor ? 20 : 10;
-      g.rect(x, LOGICAL_HEIGHT - h, 1, h).fill(isMajor ? "#aaaaaa" : "#cccccc");
-    }
+  // 7. Create player
+  const player = new Player(role);
+  player.position.x = LOGICAL_WIDTH / 2;
+  player.position.y = LOGICAL_HEIGHT;
 
-    return g;
-  };
+  world.addChild(player.view);
 
-  const init = async () => {
-    app.stage.label = "Game";
-    stageContainer.label = "Stage";
-    parallaxLayer.label = "Parallax Layer";
-    world.label = "World";
-    ui.label = "UI";
+  // 8. Game loop
+  renderer.onUpdate((dt) => {
+    // Queue background (fixed position, no camera offset)
+    renderer.shapeRenderer.rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT, "#ffffff");
 
-    await app.init({
-      resizeTo: window,
-      antialias: false,
-      roundPixels: true,
-      background: "#ffffff",
-    });
-    document.getElementById("app")!.appendChild(app.canvas);
+    // Queue world reference lines (offset by camera)
+    drawWorldReference(renderer, world.x, world.y);
 
-    app.stage.addChild(stageContainer);
-    stageContainer.addChild(parallaxLayer);
-    stageContainer.addChild(world);
-    stageContainer.addChild(ui);
-    stageContainer.addChild(maskGraphics);
-    stageContainer.mask = maskGraphics;
+    // Update game
+    player.update(dt);
+    player.syncView();
+    camera.follow(player.position.x, player.position.y);
+    camera.update();
 
-    // Bright white background
-    const background = new Graphics().rect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT).fill("#ffffff");
-    parallaxLayer.addChild(background);
+    // Update sprite animation
+    role.sprite.update(dt);
 
-    resize();
+    InputSystem.update();
+  });
 
-    InputSystem.init();
-  };
-
-  const start = async () => {
-    const camera = new Camera(world, LOGICAL_WIDTH, LOGICAL_HEIGHT);
-
-    // Reference ground / grid for movement feedback
-    world.addChild(createWorldReference());
-
-    // Create animated character from sprite sheet
-    const role = await AnimatedRole.create(characterConfig);
-    const player = new Player(role);
-    player.position.x = LOGICAL_WIDTH / 2;
-    player.position.y = LOGICAL_HEIGHT;
-
-    world.addChild(player.view);
-
-    app.ticker.add((ticker) => {
-      const dt = ticker.deltaMS / 1000;
-
-      player.update(dt);
-      player.syncView();
-      camera.follow(player.position.x, player.position.y);
-      camera.update();
-      InputSystem.update();
-    });
-  };
-
-  await init();
-  await start();
-
-  window.__PIXI_DEVTOOLS__ = {
-    app: app,
-  };
+  renderer.start();
 })();

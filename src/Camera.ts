@@ -1,15 +1,15 @@
-import type { Container } from "pixi.js";
+import type { Node } from "./renderer";
 import { lerp } from "./commons/tween";
 
 export class Camera {
   private target: { x: number; y: number } | null = null;
-  private world: Container;
+  private world: Node;
   private viewportWidth: number;
   private viewportHeight: number;
 
   public fraction: number = 0.1;
 
-  constructor(world: Container, viewportWidth: number, viewportHeight: number) {
+  constructor(world: Node, viewportWidth: number, viewportHeight: number) {
     this.world = world;
     this.viewportWidth = viewportWidth;
     this.viewportHeight = viewportHeight;
