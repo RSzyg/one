@@ -60,7 +60,9 @@ export class TextureManager {
       addressModeV: "clamp-to-edge",
     });
 
-    const handle: TextureHandle = { gpuTexture, gpuSampler, width, height };
+    const textureView = gpuTexture.createView();
+
+    const handle: TextureHandle = { gpuTexture, gpuSampler, textureView, width, height };
     this.textures.set(url, handle);
     return handle;
   }

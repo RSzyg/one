@@ -2,7 +2,6 @@ import { LOGICAL_HEIGHT, LOGICAL_WIDTH } from "../const";
 import { Node } from "./Node";
 import { SpriteNode } from "./SpriteNode";
 import { MirrorNode } from "./MirrorNode";
-import { ShapeRenderer } from "./ShapeRenderer";
 import { MIRROR_VERTEX_WGSL, SPRITE_VERTEX_WGSL } from "./shaders";
 
 export class Renderer {
@@ -17,9 +16,6 @@ export class Renderer {
 
   /** Current integer scale factor */
   scale = 1;
-
-  /** Solid-color shape renderer */
-  shapeRenderer!: ShapeRenderer;
 
   /** Scene graph root */
   readonly stage = new Node();
@@ -38,7 +34,6 @@ export class Renderer {
 
   private animFrameId = 0;
   private updateCallbacks: ((dt: number) => void)[] = [];
-  private onResizeBound: (() => void) | null = null;
 
   async init(container: HTMLElement): Promise<void> {
     // 1. Create canvas and append to container
@@ -92,10 +87,7 @@ export class Renderer {
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
 
-    // 9. Create sub-renderers
-    this.shapeRenderer = new ShapeRenderer(this.device, canvasFormat);
-
-    // 10. Create pipelines
+    // 9. Create pipelines
     this.spritePipeline = this.createSpritePipeline(canvasFormat);
     this.mirrorPipeline = this.createMirrorPipeline(canvasFormat);
 
@@ -108,10 +100,6 @@ export class Renderer {
   }
 
   start(): void {
-    // Listen for window resize
-    this.onResizeBound = () => this.resize();
-    window.addEventListener("resize", this.onResizeBound);
-
     let lastTime = performance.now();
 
     const loop = (now: number) => {
@@ -134,10 +122,6 @@ export class Renderer {
     if (this.animFrameId) {
       cancelAnimationFrame(this.animFrameId);
       this.animFrameId = 0;
-    }
-    if (this.onResizeBound) {
-      window.removeEventListener("resize", this.onResizeBound);
-      this.onResizeBound = null;
     }
   }
 
@@ -177,9 +161,6 @@ export class Renderer {
       this.viewportH,
     );
 
-    // Draw shapes (background, reference lines, etc.)
-    this.shapeRenderer.flush(pass);
-
     // Draw sprites
     this.renderSprites(pass);
 
@@ -209,36 +190,15 @@ export class Renderer {
   private drawSprite(sprite: SpriteNode, pass: GPURenderPassEncoder): void {
     pass.setPipeline(this.spritePipeline);
 
-    const handle = sprite.textureHandle!;
-
-    // Ensure vertex buffer is up to date
     const vb = sprite.ensureVertexBuffer(this.device);
 
-    // Create per-sprite transform uniform buffer
-    const transformData = new Float32Array(sprite.worldTransform);
-    const transformBuffer = this.device.createBuffer({
-      size: 16, // vec4 = 16 bytes
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    this.device.queue.writeBuffer(transformBuffer, 0, transformData);
+    // Update cached transform buffer with current world transform
+    const transformBuf = sprite.getTransformBuffer(this.device);
+    this.device.queue.writeBuffer(transformBuf, 0, new Float32Array(sprite.worldTransform));
 
-    // Bind group 0: transform + viewport
-    const bindGroup0 = this.device.createBindGroup({
-      layout: this.spritePipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: transformBuffer } },
-        { binding: 1, resource: { buffer: this.viewportBuffer } },
-      ],
-    });
-
-    // Bind group 1: texture + sampler
-    const bindGroup1 = this.device.createBindGroup({
-      layout: this.spritePipeline.getBindGroupLayout(1),
-      entries: [
-        { binding: 0, resource: handle.gpuTexture.createView() },
-        { binding: 1, resource: handle.gpuSampler },
-      ],
-    });
+    // Bind groups cached on node (buffers never change reference, only contents)
+    const bindGroup0 = sprite.getBindGroup0(this.device, this.spritePipeline, this.viewportBuffer);
+    const bindGroup1 = sprite.getTextureBindGroup(this.device, this.spritePipeline);
 
     pass.setBindGroup(0, bindGroup0);
     pass.setBindGroup(1, bindGroup1);
@@ -250,56 +210,32 @@ export class Renderer {
   private drawMirror(mirror: MirrorNode, pass: GPURenderPassEncoder): void {
     pass.setPipeline(this.mirrorPipeline);
 
-    const handle = mirror.textureHandle!;
-
-    // Ensure vertex buffer is up to date
     const vb = mirror.ensureVertexBuffer(this.device);
 
-    // Per-mirror transform uniform buffer
-    const transformData = new Float32Array(mirror.worldTransform);
-    const transformBuffer = this.device.createBuffer({
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
-    this.device.queue.writeBuffer(transformBuffer, 0, transformData);
+    // Update cached transform buffer
+    const transformBuf = mirror.getTransformBuffer(this.device);
+    this.device.queue.writeBuffer(transformBuf, 0, new Float32Array(mirror.worldTransform));
 
-    // Mirror params uniform buffer (padded to 16 bytes for alignment)
-    const mirrorData = new Float32Array([mirror.maxAlpha, mirror.fadeRatio, 0, 0]);
-    const mirrorUniformBuffer = this.device.createBuffer({
-      size: 16,
-      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
-    });
+    // Update cached params buffer
+    const paramsBuf = mirror.getParamsBuffer(this.device);
+    const paramsData = new Float32Array([mirror.maxAlpha, mirror.fadeRatio, 0, 0]);
     this.device.queue.writeBuffer(
-      mirrorUniformBuffer,
+      paramsBuf,
       0,
-      mirrorData.buffer as ArrayBuffer,
-      mirrorData.byteOffset,
-      mirrorData.byteLength,
+      paramsData.buffer as ArrayBuffer,
+      paramsData.byteOffset,
+      paramsData.byteLength,
     );
 
-    // Bind group 0: transform + viewport
-    const bindGroup0 = this.device.createBindGroup({
-      layout: this.mirrorPipeline.getBindGroupLayout(0),
-      entries: [
-        { binding: 0, resource: { buffer: transformBuffer } },
-        { binding: 1, resource: { buffer: this.viewportBuffer } },
-      ],
-    });
+    // Bind groups 0 & 1 cached on node
+    const bindGroup0 = mirror.getBindGroup0(this.device, this.mirrorPipeline, this.viewportBuffer);
+    const bindGroup1 = mirror.getTextureBindGroup(this.device, this.mirrorPipeline);
 
-    // Bind group 1: texture + sampler
-    const bindGroup1 = this.device.createBindGroup({
-      layout: this.mirrorPipeline.getBindGroupLayout(1),
-      entries: [
-        { binding: 0, resource: handle.gpuTexture.createView() },
-        { binding: 1, resource: handle.gpuSampler },
-      ],
-    });
-
-    // Bind group 2: mirror params (maxAlpha, fadeRatio)
+    // Bind group 2: mirror params
     const bindGroup2 = this.device.createBindGroup({
       layout: this.mirrorPipeline.getBindGroupLayout(2),
       entries: [
-        { binding: 0, resource: { buffer: mirrorUniformBuffer } },
+        { binding: 0, resource: { buffer: paramsBuf } },
       ],
     });
 
@@ -443,7 +379,5 @@ export class Renderer {
     // Update shared viewport uniforms (logical size unchanged)
     const viewportData = new Float32Array([this.logicalWidth, this.logicalHeight, 0, 0]);
     this.device.queue.writeBuffer(this.viewportBuffer, 0, viewportData);
-
-    this.shapeRenderer.updateViewport(this.logicalWidth, this.logicalHeight);
   }
 }

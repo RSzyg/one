@@ -28,6 +28,11 @@ export class MirrorNode extends Node {
   private vertexBuffer: GPUBuffer | null = null;
   private vertexDirty = true;
 
+  // ── Cached GPU resources ──
+  private _transformBuffer: GPUBuffer | null = null;
+  private _paramsBuffer: GPUBuffer | null = null;
+  private _textureBindGroup: GPUBindGroup | null = null;
+
   // Cached from target
   private _displayWidth = 0;
   private _displayHeight = 0;
@@ -109,5 +114,56 @@ export class MirrorNode extends Node {
       this.vertexDirty = false;
     }
     return this.vertexBuffer;
+  }
+
+  /** Get or create the transform uniform buffer */
+  getTransformBuffer(device: GPUDevice): GPUBuffer {
+    if (!this._transformBuffer) {
+      this._transformBuffer = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+    }
+    return this._transformBuffer;
+  }
+
+  /** Get or create the mirror params uniform buffer */
+  getParamsBuffer(device: GPUDevice): GPUBuffer {
+    if (!this._paramsBuffer) {
+      this._paramsBuffer = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      });
+    }
+    return this._paramsBuffer;
+  }
+
+  /** Get or create bind group 0 (transform + viewport, cached) */
+  getBindGroup0(device: GPUDevice, pipeline: GPURenderPipeline, viewportBuffer: GPUBuffer): GPUBindGroup {
+    if (!this._bindGroup0) {
+      this._bindGroup0 = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries: [
+          { binding: 0, resource: { buffer: this.getTransformBuffer(device) } },
+          { binding: 1, resource: { buffer: viewportBuffer } },
+        ],
+      });
+    }
+    return this._bindGroup0;
+  }
+  private _bindGroup0: GPUBindGroup | null = null;
+
+  /** Get or create the texture bind group (cached) */
+  getTextureBindGroup(device: GPUDevice, pipeline: GPURenderPipeline): GPUBindGroup {
+    if (!this._textureBindGroup) {
+      this._textureBindGroup = device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(1),
+        entries: [
+          { binding: 0, resource: this.textureHandle!.textureView },
+          { binding: 1, resource: this.textureHandle!.gpuSampler },
+        ],
+      });
+    }
+    return this._textureBindGroup;
   }
 }

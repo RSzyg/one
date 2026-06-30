@@ -23,10 +23,11 @@ export interface AnimationFrames {
 /** Texture sampling mode */
 export type ScaleMode = "nearest" | "linear";
 
-/** Loaded GPU texture + its sampler */
+/** Loaded GPU texture + its sampler + cached view */
 export interface TextureHandle {
   gpuTexture: GPUTexture;
   gpuSampler: GPUSampler;
+  textureView: GPUTextureView;
   width: number;
   height: number;
 }
